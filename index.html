@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>The Wizard's Tower - HTML Edition</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: black;
+    }
+    canvas {
+        display: block;
+        margin: auto;
+        background: #000;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+// === VARIABLES INICIALES ===
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let WIDTH = canvas.width;
+let HEIGHT = canvas.height;
+
+let player = { x: WIDTH / 2 - 30, y: HEIGHT - 90, w: 60, h: 60 };
+let playerSpeed = 6;
+
+let enemies = [];
+let enemySpeed = 3;
+
+let score = 0;
+let lives = 3;
+let level = 1;
+let maxLevel = 5;
+
+let gameOver = false;
+let menuActive = true;
+let showingInstructions = false;
+
+// === CARGAR IMÁGENES ===
+const playerImg = new Image();
+const enemyImg = new Image();
+const backgrounds = [
+    new Image(), new Image(), new Image(), new Image(), new Image()
+];
+
+playerImg.src = "assets/wizard.png";
+enemyImg.src = "assets/enemy.png";
+backgrounds[0].src = "assets/background1.png";
+backgrounds[1].src = "assets/background2.png";
+backgrounds[2].src = "assets/background3.png";
+backgrounds[3].src = "assets/background4.png";
+backgrounds[4].src = "assets/background5.png";
+
+// === SONIDO ===
+const music = new Audio("assets/music.mp3");
+music.loop = true;
+
+const hitSound = new Audio("assets/hit.mp3");
+
+// === FUNCIONES ===
+function spawnEnemy() {
+    let x = Math.random() * (WIDTH - 50);
+    enemies.push({ x: x, y: -50, w: 50, h: 50 });
+}
+
+function moveEnemies() {
+    enemies.forEach((e, i) => {
+        e.y += enemySpeed;
+
+        if (e.y > HEIGHT) {
+            enemies.splice(i, 1);
+            lives--;
+            hitSound.play();
+            if (lives <= 0) gameOver = true;
+        }
+    });
+}
+
+function drawText(text, x, y, color = "white", size = "28px") {
+    ctx.fillStyle = color;
+    ctx.font = `${size} Arial`;
+    ctx.fillText(text, x, y);
+}
+
+function resetLevel() {
+    enemies = [];
+    lives = 3;
+}
+
+function showMenu() {
+    ctx.drawImage(backgrounds[0], 0, 0, WIDTH, HEIGHT);
+    drawText("🧙‍♂️ THE WIZARD'S TOWER 🏰", 200, 200, "white", "32px");
+    drawText("Pulsa ESPACIO para jugar", 260, 280);
+    drawText("Pulsa I para instrucciones", 250, 330, "yellow");
+    drawText("Pulsa ESC para salir", 290, 380, "red");
+}
+
+function showInstructions() {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    drawText("=== INSTRUCCIONES ===", 230, 150, "lightblue");
+    drawText("⬅️ ➡️ Mueve al mago", 260, 220);
+    drawText("🧨 Evita los enemigos", 260, 270);
+    drawText("⭐ Supera 5 niveles", 260, 320);
+    drawText("Presiona ESC para volver", 230, 400, "lime");
+}
+
+function showGameOver() {
+    ctx.fillStyle = "black";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    drawText("💀 GAME OVER 💀", 290, 250, "red", "34px");
+    drawText(`Tu puntuación: ${score}`, 310, 310);
+    drawText("Presiona R para reiniciar", 260, 360, "lime");
+    drawText("Presiona ESC para menú", 260, 400, "yellow");
+}
+
+// === LOOP PRINCIPAL ===
+function gameLoop() {
+    if (menuActive) {
+        if (showingInstructions) {
+            showInstructions();
+        } else {
+            showMenu();
+        }
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    if (gameOver) {
+        showGameOver();
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    // Fondo
+    ctx.drawImage(backgrounds[Math.min(level - 1, 4)], 0, 0, WIDTH, HEIGHT);
+
+    // Movimiento jugador
+    if (keys["ArrowLeft"] && player.x > 0) player.x -= playerSpeed;
+    if (keys["ArrowRight"] && player.x + player.w < WIDTH) player.x += playerSpeed;
+
+    // Enemigos
+    if (Math.random() < 0.03) spawnEnemy();
+    moveEnemies();
+
+    // Dibujar jugador
+    ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+    // Dibujar enemigos
+    enemies.forEach(e => {
+        ctx.drawImage(enemyImg, e.x, e.y, e.w, e.h);
+    });
+
+    // Colisiones
+    enemies.forEach((e, i) => {
+        if (player.x < e.x + e.w &&
+            player.x + player.w > e.x &&
+            player.y < e.y + e.h &&
+            player.y + player.h > e.y) {
+
+            enemies.splice(i, 1);
+            lives--;
+            hitSound.play();
+
+            if (lives <= 0) gameOver = true;
+        }
+    });
+
+    // Aumentar puntaje y nivel
+    score++;
+    if (score % 300 === 0) {
+        level++;
+        enemySpeed++;
+        resetLevel();
+        if (level > maxLevel) gameOver = true;
+    }
+
+    // HUD
+    drawText(`Puntaje: ${score}`, 20, 40);
+    drawText(`Vidas: ${lives}`, 20, 80);
+    drawText(`Nivel: ${level}`, 20, 120);
+
+    requestAnimationFrame(gameLoop);
+}
+
+let keys = {};
+document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+
+    if (menuActive) {
+        if (e.key === " ") {
+            menuActive = false;
+            score = 0;
+            level = 1;
+            lives = 3;
+            enemySpeed = 3;
+            music.play();
+        }
+        if (e.key === "i" || e.key === "I") {
+            showingInstructions = true;
+        }
+        if (e.key === "Escape") {
+            showingInstructions = false;
+        }
+    }
+
+    if (gameOver) {
+        if (e.key === "r" || e.key === "R") {
+            score = 0;
+            level = 1;
+            lives = 3;
+            enemies = [];
+            enemySpeed = 3;
+            gameOver = false;
+            music.play();
+        }
+        if (e.key === "Escape") {
+            gameOver = false;
+            menuActive = true;
+        }
+    }
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key] = false;
+});
+
+// Iniciar bucle
+gameLoop();
+
+</script>
+</body>
+</html>
